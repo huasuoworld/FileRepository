@@ -1,0 +1,74 @@
+@endumla@startuml
+skinparam classAttributeIconSize 0
+
+class TransactionRecord {
+  + k1_index : int
+  + k2_locationKm : double
+  + k3_amountCAD : double
+  + k4_targetAccount : String
+  + k5_timestamp : DateTime
+  + label_isFraud : int
+}
+
+class AccountHistoryState {
+  - prevLocationKm : double
+  - prevTimestamp : DateTime
+  - prevTodaysExpenses : double
+  - cumulativeAmount : double
+  - transactionCount : int
+  + updateState(tx : TransactionRecord) : void
+  + getRunningMean() : double
+}
+
+class FeatureVector {
+  + unrecognizedAccount : int
+  + velocityKmPerHour : double
+  + intervalHours : double
+  + todaysExpensesRatio : double
+  + singleTransactionRatio : double
+}
+
+class FeatureExtractor {
+  + extract(tx : TransactionRecord, state : AccountHistoryState) : FeatureVector
+  - calcIntervalHours(curr : DateTime, prev : DateTime) : double
+  - calcVelocity(currKm : double, prevKm : double, hours : double) : double
+  - calcTodaysExpenses(tx : TransactionRecord, state : AccountHistoryState) : double
+  - checkUnrecognizedAccount(account : String) : int
+}
+
+class LogisticRegressionModel {
+  - w_unrecognized : double = 4.706713
+  - w_velocity : double = -0.000954
+  - w_interval : double = 0.009631
+  - w_todayRatio : double = 3.421155
+  - w_singleRatio : double = -0.632761
+  - b_bias : double = -8.945806
+  + trainOLS(records : List<TransactionRecord>) : void
+  + computeLinearScore(features : FeatureVector) : double
+  + predictProbability(linearScore : double) : double
+}
+
+enum WarningTier {
+  HIGH_RISK_FRAUD_BLOCKED
+  SUSPICIOUS_TRANSACTION_REVIEW
+  CLEARED_FOR_PASSAGE
+}
+
+class FraudDetectionPipeline {
+  - historyState : AccountHistoryState
+  - extractor : FeatureExtractor
+  - model : LogisticRegressionModel
+  + evaluateTransaction(tx : TransactionRecord) : WarningTier
+  - classifyRisk(probP : double) : WarningTier
+}
+
+FraudDetectionPipeline *-- AccountHistoryState
+FraudDetectionPipeline *-- FeatureExtractor
+FraudDetectionPipeline *-- LogisticRegressionModel
+FraudDetectionPipeline ..> TransactionRecord : processes
+FraudDetectionPipeline ..> WarningTier : outputs
+FeatureExtractor ..> TransactionRecord : reads
+FeatureExtractor ..> AccountHistoryState : reads/updates
+FeatureExtractor ..> FeatureVector : creates
+LogisticRegressionModel ..> FeatureVector : evaluates
+@enduml
